@@ -136,6 +136,13 @@ class LockTest < Minitest::Test
     assert_includes 60..61, Resque.redis.ttl(SlowWithTimeoutJob.redis_lock_key)
   end
 
+  def test_lock_taken_without_a_timeout_is_taken_over_with_a_ttl
+    Resque.redis.set(SlowWithTimeoutJob.redis_lock_key, true)
+
+    assert SlowWithTimeoutJob.acquire_lock!, 'a lock without a timestamp should be taken over'
+    assert_includes 60..61, Resque.redis.ttl(SlowWithTimeoutJob.redis_lock_key)
+  end
+
   def test_held_lock_without_ttl_is_not_taken_over
     Resque.redis.set(SlowWithTimeoutJob.redis_lock_key, Time.now.to_i + 100)
 
@@ -255,6 +262,23 @@ class LockTest < Minitest::Test
     refute_predicate LonelyJob, :enqueued?, 'dequeuing should release the loner lock'
     assert Resque.enqueue(LonelyJob), 'the job should be enqueued again'
     assert_equal 1, Resque.size(:test), '1 job should be enqueued'
+  end
+
+  def test_loner_job_with_timeout_can_be_enqueued_again_after_being_dequeued
+    assert Resque.enqueue(LonelyTimeoutJob)
+    Resque.dequeue(LonelyTimeoutJob)
+
+    refute_predicate LonelyTimeoutJob, :enqueued?, 'dequeuing should release the loner lock'
+    assert Resque.enqueue(LonelyTimeoutJob), 'the job should be enqueued again'
+  end
+
+  def test_dequeuing_with_arguments_releases_only_their_loner_lock
+    Resque.enqueue(LonelyJob, 1)
+    Resque.enqueue(LonelyJob, 2)
+    Resque.dequeue(LonelyJob, 1)
+
+    refute LonelyJob.enqueued?(1), 'the dequeued job should release its loner lock'
+    assert LonelyJob.enqueued?(2), 'the other job should keep its loner lock'
   end
 
   def test_queue_inspection
