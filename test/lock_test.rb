@@ -5,7 +5,7 @@ require "#{File.dirname(__FILE__)}/test_helper"
 class LockTest < Minitest::Test
   def setup
     $success = $lock_failed = $lock_expired = $enqueue_failed = 0
-    Resque.redis.flushall
+    Resque.redis.redis.flushall
     @worker = Resque::Worker.new(:test)
   end
 
