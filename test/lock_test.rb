@@ -14,7 +14,7 @@ class LockTest < Minitest::Test
 
   def test_version
     major, minor, patch = Resque::VERSION.split('.')
-    assert_equal 2, major.to_i
+    assert_includes 2..3, major.to_i
     assert minor.to_i >= 0
   end
 
@@ -70,10 +70,11 @@ class LockTest < Minitest::Test
       Resque.enqueue(FailingKilledJob)
       job = @worker.reserve
       child = fork do
-        Resque.redis.client.reconnect
+        Resque.redis.reconnect
         job.perform
       end
       Process.waitpid(child)
+      assert_equal true, FailingKilledJob.locked?, 'the killed child should have left its lock behind'
       job.fail(Resque::DirtyExit.new)
       assert_equal false, FailingKilledJob.locked?, 'lock should have been released'
     end
@@ -122,8 +123,7 @@ class LockTest < Minitest::Test
   def test_lock_with_specific_redis
     lock_redis = Redis.new(:host => Resque.redis.client.host,
                            :port => Resque.redis.client.port,
-                           :db => 'locks',
-                           :threadsafe => true)
+                           :db => 1)
     SpecificRedisJob.lock_redis = lock_redis
     Resque.enqueue(SpecificRedisJob)
 
