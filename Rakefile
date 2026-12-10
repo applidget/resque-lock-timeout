@@ -1,8 +1,9 @@
+# frozen_string_literal: true
 require 'rake/testtask'
 require 'yard'
 require 'yard/rake/yardoc_task'
 
-task :default => :test
+task default: :test
 
 desc 'Run unit tests.'
 Rake::TestTask.new(:test) do |task|

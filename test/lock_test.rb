@@ -1,4 +1,5 @@
-require File.dirname(__FILE__) + '/test_helper'
+# frozen_string_literal: true
+require "#{File.dirname(__FILE__)}/test_helper"
 
 class LockTest < Minitest::Test
   def setup
@@ -13,7 +14,7 @@ class LockTest < Minitest::Test
   end
 
   def test_version
-    major, minor, _ = Resque::VERSION.split('.')
+    major, minor, = Resque::VERSION.split('.')
     assert_includes 2..3, major.to_i
     assert minor.to_i >= 0
   end
@@ -46,7 +47,7 @@ class LockTest < Minitest::Test
     3.times do
       workers << Thread.new { @worker.process }
     end
-    workers.each { |t| t.join }
+    workers.each(&:join)
 
     assert_equal 1, $success, 'job should increment success'
   end
@@ -107,7 +108,7 @@ class LockTest < Minitest::Test
     3.times do
       workers << Thread.new { @worker.process }
     end
-    workers.each { |t| t.join }
+    workers.each(&:join)
 
     assert_equal 1, $success, 'job should increment success'
   end
@@ -121,9 +122,9 @@ class LockTest < Minitest::Test
   end
 
   def test_lock_with_specific_redis
-    lock_redis = Redis.new(:host => Resque.redis.client.host,
-                           :port => Resque.redis.client.port,
-                           :db => 1)
+    lock_redis = Redis.new(host: Resque.redis.client.host,
+                           port: Resque.redis.client.port,
+                           db: 1)
     SpecificRedisJob.lock_redis = lock_redis
     Resque.enqueue(SpecificRedisJob)
 
@@ -225,7 +226,7 @@ class LockTest < Minitest::Test
     sleep 2.1 # Wait for job to finish.
 
     Resque.enqueue(LonelyTimeoutExpiringJob)
-    assert_equal 1, Resque.size(:test), "Should be able to enqueue a loner job if one previously finished after the timeout"
+    assert_equal 1, Resque.size(:test), 'Should be able to enqueue a loner job if one previously finished after the timeout'
   end
 
   def test_loner_job_should_get_enqueued_if_previous_inline_job_finished
@@ -235,14 +236,14 @@ class LockTest < Minitest::Test
 
     sleep 0.5
 
-    assert_equal 0, Resque.size(:test), "Nothing should be in the queue"
+    assert_equal 0, Resque.size(:test), 'Nothing should be in the queue'
     Resque.enqueue(LonelyJob)
-    assert_equal 1, Resque.size(:test), "Should have enqueued the job"
+    assert_equal 1, Resque.size(:test), 'Should have enqueued the job'
   end
 
   def test_exceptions_in_job_after_timeout_should_be_marked_as_failure
     Resque.enqueue(FailingAfterTimeoutJob)
     @worker.process
-    assert_equal 1, Resque::Failure.count, "Should have been marked as failure"
+    assert_equal 1, Resque::Failure.count, 'Should have been marked as failure'
   end
 end

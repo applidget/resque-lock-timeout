@@ -1,3 +1,4 @@
+# frozen_string_literal: true
 # Slow successful job, does not use timeout algorithm.
 class SlowJob
   extend Resque::Plugins::LockTimeout
@@ -43,7 +44,7 @@ class FailingKilledJob
   @queue = :test
 
   def self.perform
-    Process.kill("KILL", Process.pid)
+    Process.kill('KILL', Process.pid)
   end
 end
 

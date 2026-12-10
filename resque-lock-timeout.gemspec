@@ -1,3 +1,4 @@
+# frozen_string_literal: true
 Gem::Specification.new do |s|
   s.name              = 'resque-lock-timeout'
   s.version           = '0.5.0'
@@ -8,7 +9,7 @@ Gem::Specification.new do |s|
   s.email             = 'luke@lividpenguin.com'
   s.authors           = ['Luke Antins', 'Ryan Carver', 'Chris Wanstrath']
 
-  s.files             = %w(README.md Rakefile LICENSE HISTORY.md)
+  s.files             = %w[README.md Rakefile LICENSE HISTORY.md]
   s.files            += Dir.glob('lib/**/*')
   s.files            += Dir.glob('test/**/*')
 

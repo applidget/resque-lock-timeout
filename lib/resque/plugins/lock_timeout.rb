@@ -1,3 +1,4 @@
+# frozen_string_literal: true
 module Resque
   module Plugins
     # If you want only one instance of your job running at a time,
@@ -79,8 +80,8 @@ module Resque
       #
       # @param [Array] args job arguments
       # @return [String] redis key
-      def redis_lock_key(*args)
-        ['lock', name, identifier(*args)].compact.join(':')
+      def redis_lock_key(*)
+        ['lock', name, identifier(*)].compact.join(':')
       end
 
       # Builds lock key used by `@loner` option. Passed job arguments.
@@ -89,8 +90,8 @@ module Resque
       #
       # @param [Array] args job arguments
       # @return [String] redis key
-      def redis_loner_lock_key(*args)
-        ['loner', redis_lock_key(*args)].compact.join(':')
+      def redis_loner_lock_key(*)
+        ['loner', redis_lock_key(*)].compact.join(':')
       end
 
       # Number of seconds the lock may be held for.
@@ -113,22 +114,22 @@ module Resque
       # Checks if job is locked or loner locked (if applicable).
       #
       # @return [Boolean] true if the job is locked by someone
-      def loner_locked?(*args)
-        locked?(*args) || (loner && enqueued?(*args))
+      def loner_locked?(*)
+        locked?(*) || (loner && enqueued?(*))
       end
 
       # Convenience method to check if job is locked and lock did not expire.
       #
       # @return [Boolean] true if the job is locked by someone
-      def locked?(*args)
-        inspect_lock(:redis_lock_key, *args)
+      def locked?(*)
+        inspect_lock(:redis_lock_key, *)
       end
 
       # Convenience method to check if a loner job is queued and lock did not expire.
       #
       # @return [Boolean] true if the job is already queued
-      def enqueued?(*args)
-        inspect_lock(:redis_loner_lock_key, *args)
+      def enqueued?(*)
+        inspect_lock(:redis_loner_lock_key, *)
       end
 
       # Check for existence of given key.
@@ -136,9 +137,9 @@ module Resque
       # @param [Array] args job arguments
       # @param [Symbol] lock_key_method the method returning redis key to lock
       # @return [Boolean] true if the lock exists
-      def inspect_lock(lock_key_method, *args)
-        lock_until = lock_redis.get(self.send(lock_key_method, *args))
-        return (lock_until.to_i > Time.now.to_i) if lock_timeout(*args) > 0
+      def inspect_lock(lock_key_method, *)
+        lock_until = lock_redis.get(send(lock_key_method, *))
+        return lock_until.to_i > Time.now.to_i if lock_timeout(*).positive?
         !lock_until.nil?
       end
 
@@ -146,50 +147,47 @@ module Resque
       # Hook method; called when a were unable to acquire the lock.
       #
       # @param [Array] args job arguments
-      def lock_failed(*args)
-      end
+      def lock_failed(*args); end
 
       # @abstract
       # Hook method; called when a were unable to enqueue loner job.
       #
       # @param [Array] args job arguments
-      def loner_enqueue_failed(*args)
-      end
+      def loner_enqueue_failed(*args); end
 
       # @abstract
       # Hook method; called when the lock expired before we released it.
       #
       # @param [Array] args job arguments
-      def lock_expired_before_release(*args)
-      end
+      def lock_expired_before_release(*args); end
 
       # @abstract
       # if the job is a `loner`, enqueue only if no other same job
       # is already running/enqueued
       #
       # @param [Array] args job arguments
-      def before_enqueue_lock(*args)
-        if loner
-          if locked?(*args)
+      def before_enqueue_lock(*)
+        return unless loner
+          if locked?(*)
             # Same job is currently running
-            loner_enqueue_failed(*args)
+            loner_enqueue_failed(*)
             false
           else
-            acquire_loner_lock!(*args)
+            acquire_loner_lock!(*)
           end
-        end
+        
       end
 
       # Try to acquire a lock for running the job.
       # @return [Boolean, Fixnum]
-      def acquire_lock!(*args)
-        acquire_lock_impl!(:redis_lock_key, :lock_failed, *args)
+      def acquire_lock!(*)
+        acquire_lock_impl!(:redis_lock_key, :lock_failed, *)
       end
 
       # Try to acquire a lock to enqueue a loner job.
       # @return [Boolean, Fixnum]
-      def acquire_loner_lock!(*args)
-        acquire_lock_impl!(:redis_loner_lock_key, :loner_enqueue_failed, *args)
+      def acquire_loner_lock!(*)
+        acquire_lock_impl!(:redis_loner_lock_key, :loner_enqueue_failed, *)
       end
 
       # Generic implementation of the locking logic
@@ -203,19 +201,19 @@ module Resque
       # @param [Symbol] failed_hook the method called if lock failed
       # @param [Array] args job arguments
       # @return [Boolean, Fixnum]
-      def acquire_lock_impl!(lock_key_method, failed_hook, *args)
+      def acquire_lock_impl!(lock_key_method, failed_hook, *)
         acquired = false
-        lock_key = self.send lock_key_method, *args
+        lock_key = send(lock_key_method, *)
 
-        unless lock_timeout(*args) > 0
-          # Acquire without using a timeout.
-          acquired = true if lock_redis.setnx(lock_key, true)
-        else
+        if lock_timeout(*).positive?
           # Acquire using the timeout algorithm.
-          acquired, lock_until = acquire_lock_algorithm!(lock_key, *args)
+          acquired, lock_until = acquire_lock_algorithm!(lock_key, *)
+        elsif lock_redis.setnx(lock_key, true)
+          # Acquire without using a timeout.
+          acquired = true
         end
 
-        self.send(failed_hook, *args) if !acquired
+        send(failed_hook, *) unless acquired
         lock_until && acquired ? lock_until : acquired
       end
 
@@ -225,9 +223,9 @@ module Resque
       #
       # @param [String] lock_key redis lock key
       # @param [Array] args job arguments
-      def acquire_lock_algorithm!(lock_key, *args)
+      def acquire_lock_algorithm!(lock_key, *)
         now = Time.now.to_i
-        lock_until = now + lock_timeout(*args)
+        lock_until = now + lock_timeout(*)
         acquired = false
 
         return [true, lock_until] if lock_redis.setnx(lock_key, lock_until)
@@ -236,12 +234,10 @@ module Resque
         if lock_expiration && lock_expiration.to_i < now
           # expired, try to acquire.
           lock_expiration = lock_redis.getset(lock_key, lock_until)
-          if lock_expiration.nil? || lock_expiration.to_i < now
-            acquired = true
-          end
-        else
+          acquired = true if lock_expiration.nil? || lock_expiration.to_i < now
+        elsif lock_redis.setnx(lock_key, lock_until)
           # Try once more...
-          acquired = true if lock_redis.setnx(lock_key, lock_until)
+          acquired = true
         end
 
         [acquired, lock_until]
@@ -250,34 +246,34 @@ module Resque
       # Release the lock.
       #
       # @param [Array] args job arguments
-      def release_lock!(*args)
-        lock_redis.del(redis_lock_key(*args))
+      def release_lock!(*)
+        lock_redis.del(redis_lock_key(*))
       end
 
       # Release the enqueue lock for loner jobs
       #
       # @param [Array] args job arguments
-      def release_loner_lock!(*args)
-        lock_redis.del(redis_loner_lock_key(*args))
+      def release_loner_lock!(*)
+        lock_redis.del(redis_loner_lock_key(*))
       end
 
       # Refresh the lock.
       #
       # @param [Array] args job arguments
-      def refresh_lock!(*args)
+      def refresh_lock!(*)
         now = Time.now.to_i
-        lock_until = now + lock_timeout(*args)
-        lock_redis.set(redis_lock_key(*args), lock_until)
+        lock_until = now + lock_timeout(*)
+        lock_redis.set(redis_lock_key(*), lock_until)
       end
 
       # Where the magic happens.
       #
       # @param [Array] args job arguments
-      def around_perform_lock(*args)
-        lock_until = acquire_lock!(*args)
+      def around_perform_lock(*)
+        lock_until = acquire_lock!(*)
 
         # Release loner lock as job has been dequeued
-        release_loner_lock!(*args) if loner
+        release_loner_lock!(*) if loner
 
         # Abort if another job holds the lock.
         return unless lock_until
@@ -288,20 +284,20 @@ module Resque
           # Release the lock on success and error. Unless a lock_timeout is
           # used, then we need to be more careful before releasing the lock.
           now = Time.now.to_i
-          if lock_until != true and lock_until < now
+          if (lock_until != true) && (lock_until < now)
             # Eeek! Lock expired before perform finished. Trigger callback.
-            lock_expired_before_release(*args)
+            lock_expired_before_release(*)
           else
-            release_lock!(*args)
+            release_lock!(*)
           end
         end
       end
 
-      def on_failure_lock(exception, *args)
+      def on_failure_lock(exception, *)
         # In case of a DirtyExit, the ensure block of the around hook is not called
-        if exception.is_a?(Resque::DirtyExit)
-          release_lock!(*args)
-        end
+        return unless exception.is_a?(Resque::DirtyExit)
+          release_lock!(*)
+        
       end
     end
   end
