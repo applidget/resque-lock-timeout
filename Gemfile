@@ -2,3 +2,9 @@ source 'https://rubygems.org'
 gemspec
 
 gem 'resque', ENV['RESQUE_VERSION'] if ENV['RESQUE_VERSION']
+
+group :development, :test do
+  gem 'minitest', '~> 5.2'
+  gem 'rake', '~> 13.0'
+  gem 'yard', '~> 0.9'
+end
