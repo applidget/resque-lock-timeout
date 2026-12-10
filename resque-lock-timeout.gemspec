@@ -1,6 +1,6 @@
 Gem::Specification.new do |s|
   s.name              = 'resque-lock-timeout'
-  s.version           = '0.4.5'
+  s.version           = '0.5.0'
   s.date              = Time.now.strftime('%Y-%m-%d')
   s.summary           = 'A Resque plugin adding locking, with optional timeout/deadlock handling to resque jobs.'
   s.license           = 'MIT'
@@ -12,8 +12,8 @@ Gem::Specification.new do |s|
   s.files            += Dir.glob('lib/**/*')
   s.files            += Dir.glob('test/**/*')
 
-  s.add_dependency('resque', '~> 2')
-  s.add_development_dependency('rake', '~> 10.3')
+  s.add_dependency('resque', '>= 2.6', '< 4')
+  s.add_development_dependency('rake', '~> 13.0')
   s.add_development_dependency('minitest', '~> 5.2')
   s.add_development_dependency('yard', '~> 0.8')
 

@@ -1,3 +1,8 @@
+## 0.5.0 (2026-12-10)
+
+- Allow resque v3; require resque v2.6 or newer.
+- Test against resque v2.6 and v3.2 on Ruby 4.0.
+
 ## HEAD (2022-08-04)
 
 - Test against resque v2.0
