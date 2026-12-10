@@ -98,7 +98,7 @@ module Resque
       #
       # @param [Array] args job arguments
       # @return [Fixnum]
-      def lock_timeout(*args)
+      def lock_timeout(*_args)
         @lock_timeout ||= 0
       end
 
@@ -106,7 +106,7 @@ module Resque
       #
       # @param [Array] args job arguments
       # @return [TrueClass || FalseClass]
-      def loner(*args)
+      def loner(*_args)
         @loner ||= false
       end
 

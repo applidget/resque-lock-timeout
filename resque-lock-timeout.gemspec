@@ -14,7 +14,7 @@ Gem::Specification.new do |s|
 
   s.add_dependency('resque', '>= 2.6', '< 4')
 
-  s.description       = <<desc
+  s.description       = <<DESC
   A Resque plugin. Adds locking, with optional timeout/deadlock handling to
   resque jobs.
 
@@ -23,5 +23,5 @@ Gem::Specification.new do |s|
   
   i.e. Your server unexpectedly looses power. Very handy for jobs that are
   recurring or may be retried.
-desc
+DESC
 end

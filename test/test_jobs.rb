@@ -8,7 +8,7 @@ class SlowJob
     sleep 0.2
   end
 
-  def self.lock_failed(*args)
+  def self.lock_failed(*_args)
     $lock_failed += 1
   end
 end
@@ -22,7 +22,7 @@ class FastJob
     $success += 1
   end
 
-  def self.lock_failed(*args)
+  def self.lock_failed(*_args)
     $lock_failed += 1
   end
 end
@@ -34,7 +34,6 @@ class FailingFastJob
 
   def self.perform
     raise
-    $success += 1
   end
 end
 
@@ -104,7 +103,7 @@ class VariableTimeoutJob
   extend Resque::Plugins::LockTimeout
   @queue = :test
 
-  def self.identifier(*args)
+  def self.identifier(*_args)
     nil
   end
 
@@ -135,7 +134,7 @@ class LonelyJob
     sleep 0.2
   end
 
-  def self.loner_enqueue_failed(*args)
+  def self.loner_enqueue_failed(*_args)
     $enqueue_failed += 1
   end
 end
@@ -152,7 +151,7 @@ class LonelyTimeoutJob
     sleep 0.2
   end
 
-  def self.loner_enqueue_failed(*args)
+  def self.loner_enqueue_failed(*_args)
     $enqueue_failed += 1
   end
 end

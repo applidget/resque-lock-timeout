@@ -13,7 +13,7 @@ class LockTest < Minitest::Test
   end
 
   def test_version
-    major, minor, patch = Resque::VERSION.split('.')
+    major, minor, _ = Resque::VERSION.split('.')
     assert_includes 2..3, major.to_i
     assert minor.to_i >= 0
   end
@@ -220,7 +220,7 @@ class LockTest < Minitest::Test
 
   def test_loner_job_should_get_enqueued_if_timeout_expired
     Resque.enqueue(LonelyTimeoutExpiringJob)
-    thread = Thread.new { @worker.process }
+    Thread.new { @worker.process }
 
     sleep 2.1 # Wait for job to finish.
 
