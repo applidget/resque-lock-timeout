@@ -1,5 +1,6 @@
 ## 0.5.0 (2026-12-10)
 
+- Breaking: require Ruby 4.0 or newer.
 - Allow resque v3; require resque v2.6 or newer.
 - Test against resque v2.6 and v3.2 on Ruby 4.0.
 - Fix: release the loner lock when a job is removed with `Resque.dequeue`.
