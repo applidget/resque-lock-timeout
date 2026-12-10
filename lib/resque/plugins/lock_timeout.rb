@@ -51,6 +51,19 @@ module Resque
     #     end
     #   end
     module LockTimeout
+      # Takes the lock unless it holds a timestamp that is not over yet.
+      # A lock without a numeric timestamp (taken without a timeout) counts
+      # as expired, and keys written without a TTL by older versions are
+      # handled the same way.
+      ACQUIRE_LOCK_SCRIPT = <<~LUA
+        local current = tonumber(redis.call('GET', KEYS[1]))
+        if current and current >= tonumber(ARGV[2]) then
+          return 0
+        end
+        redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[3])
+        return 1
+      LUA
+
       # @abstract You may override to implement a custom identifier,
       #           you should consider doing this if your job arguments
       #           are many/long or may not cleanly cleanly to strings.
@@ -219,29 +232,26 @@ module Resque
         lock_until && acquired ? lock_until : acquired
       end
 
-      # Attempts to acquire the lock using a timeout / deadlock algorithm.
-      #
-      # Locking algorithm: http://code.google.com/p/redis/wiki/SetnxCommand
+      # Atomically acquires the lock, or takes it over once its timestamp
+      # is over. The key gets a TTL so a lock left by a dead worker does not
+      # stay in Redis.
       #
       # @param [String] lock_key redis lock key
       # @param [Array] args job arguments
       def acquire_lock_algorithm!(lock_key, *)
         now = Time.now.to_i
         lock_until = now + lock_timeout(*)
-        return [true, lock_until] if lock_redis.setnx(lock_key, lock_until)
-
-        lock_expiration = lock_redis.get(lock_key)
-        acquired = if lock_expiration && lock_expiration.to_i < now
-                     take_over_expired_lock?(lock_key, lock_until, now)
-                   else
-                     lock_redis.setnx(lock_key, lock_until)
-                   end
+        acquired = lock_redis.eval(ACQUIRE_LOCK_SCRIPT, keys: [lock_key], argv: [lock_until, now, lock_ttl(*)]) == 1
         [acquired, lock_until]
       end
 
-      def take_over_expired_lock?(lock_key, lock_until, now)
-        lock_expiration = lock_redis.getset(lock_key, lock_until)
-        lock_expiration.nil? || lock_expiration.to_i < now
+      # Seconds the lock key lives in Redis: one more than the timeout, so it
+      # never disappears while its timestamp still holds the lock.
+      #
+      # @param [Array] args job arguments
+      # @return [Integer]
+      def lock_ttl(*)
+        lock_timeout(*).ceil + 1
       end
 
       # Release the lock.
@@ -264,7 +274,8 @@ module Resque
       def refresh_lock!(*)
         now = Time.now.to_i
         lock_until = now + lock_timeout(*)
-        lock_redis.set(redis_lock_key(*), lock_until)
+        expiry = lock_timeout(*).positive? ? { ex: lock_ttl(*) } : {}
+        lock_redis.set(redis_lock_key(*), lock_until, **expiry)
       end
 
       # Where the magic happens.

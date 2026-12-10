@@ -90,6 +90,46 @@ class LockTest < Minitest::Test
     assert (now + 58) < lock.to_i, 'lock expire time should be in the future'
   end
 
+  def test_lock_with_timeout_expires_in_redis
+    SlowWithTimeoutJob.acquire_lock!
+
+    assert_includes 60..61, Resque.redis.ttl(SlowWithTimeoutJob.redis_lock_key)
+  end
+
+  def test_loner_lock_with_timeout_expires_in_redis
+    Resque.enqueue(LonelyTimeoutJob)
+
+    assert_includes 60..61, Resque.redis.ttl(LonelyTimeoutJob.redis_loner_lock_key)
+  end
+
+  def test_lock_without_timeout_never_expires_in_redis
+    SlowJob.acquire_lock!
+
+    assert_equal(-1, Resque.redis.ttl(SlowJob.redis_lock_key))
+  end
+
+  def test_expired_lock_without_ttl_is_taken_over_with_a_ttl
+    Resque.redis.set(SlowWithTimeoutJob.redis_lock_key, Time.now.to_i - 10)
+
+    assert SlowWithTimeoutJob.acquire_lock!, 'an expired lock should be taken over'
+    assert SlowWithTimeoutJob.locked?
+    assert_includes 60..61, Resque.redis.ttl(SlowWithTimeoutJob.redis_lock_key)
+  end
+
+  def test_held_lock_without_ttl_is_not_taken_over
+    Resque.redis.set(SlowWithTimeoutJob.redis_lock_key, Time.now.to_i + 100)
+
+    assert_equal false, SlowWithTimeoutJob.acquire_lock!
+    assert_equal(-1, Resque.redis.ttl(SlowWithTimeoutJob.redis_lock_key))
+  end
+
+  def test_refreshed_lock_keeps_expiring_in_redis
+    SlowWithTimeoutJob.acquire_lock!
+    SlowWithTimeoutJob.refresh_lock!
+
+    assert_includes 60..61, Resque.redis.ttl(SlowWithTimeoutJob.redis_lock_key)
+  end
+
   def test_lock_recovers_after_lock_timeout
     now = Time.now.to_i
     assert SlowWithTimeoutJob.acquire_lock!, 'acquire lock'
