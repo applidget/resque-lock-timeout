@@ -26,6 +26,11 @@ puts 'Starting redis for testing at localhost:9737...'
 
 # Start redis server for testing.
 `redis-server #{dir}/redis-test.conf`
+50.times do
+  break if `redis-cli -p 9737 ping 2>/dev/null`.strip == 'PONG'
+
+  sleep 0.1
+end
 Resque.redis = '127.0.0.1:9737'
 
 # After tests are complete, make sure we shutdown redis.
