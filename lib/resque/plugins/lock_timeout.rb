@@ -296,6 +296,16 @@ module Resque
         end
       end
 
+      # Releases the enqueue lock of a loner job removed with Resque.dequeue.
+      # Resque runs this hook with the arguments given to Resque.dequeue, so
+      # dequeuing every job of a class only releases the lock of the jobs
+      # without arguments.
+      #
+      # @param [Array] args job arguments
+      def after_dequeue_lock(*)
+        release_loner_lock!(*) if loner
+      end
+
       def on_failure_lock(exception, *)
         # In case of a DirtyExit, the ensure block of the around hook is not called
         return unless exception.is_a?(Resque::DirtyExit)

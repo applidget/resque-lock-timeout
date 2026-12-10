@@ -182,6 +182,15 @@ class LockTest < Minitest::Test
     assert_equal 2, Resque.size(:test), '2 jobs should be enqueued'
   end
 
+  def test_loner_job_can_be_enqueued_again_after_being_dequeued
+    assert Resque.enqueue(LonelyJob)
+    Resque.dequeue(LonelyJob)
+
+    assert !LonelyJob.enqueued?, 'dequeuing should release the loner lock'
+    assert Resque.enqueue(LonelyJob), 'the job should be enqueued again'
+    assert_equal 1, Resque.size(:test), '1 job should be enqueued'
+  end
+
   def test_queue_inspection
     Resque.enqueue(LonelyJob)
     assert !LonelyJob.locked?, 'job is still in queue'
