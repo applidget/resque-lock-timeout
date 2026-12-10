@@ -16,28 +16,34 @@ class LockTest < Minitest::Test
 
   def test_version
     major, minor, = Resque::VERSION.split('.')
+
     assert_includes 2..3, major.to_i
-    assert minor.to_i >= 0
+    assert_operator minor.to_i, :>=, 0
   end
 
   def test_can_acquire_lock
     SlowJob.acquire_lock!
-    assert_equal true, SlowJob.locked?, 'lock should be acquired'
+
+    assert_predicate SlowJob, :locked?, 'lock should be acquired'
   end
 
   def test_can_release_lock
     SlowJob.acquire_lock!
-    assert_equal true, SlowJob.locked?, 'lock should be acquired'
+
+    assert_predicate SlowJob, :locked?, 'lock should be acquired'
 
     SlowJob.release_lock!
-    assert_equal false, SlowJob.locked?, 'lock should have been released'
+
+    refute_predicate SlowJob, :locked?, 'lock should have been released'
   end
 
   def test_lock_failed_callback
     FastJob.acquire_lock!
-    assert_equal true, FastJob.locked?, 'lock should be acquired'
+
+    assert_predicate FastJob, :locked?, 'lock should be acquired'
 
     FastJob.acquire_lock!
+
     assert_equal 1, $lock_failed, 'job callback should increment lock_failed'
   end
 
@@ -56,15 +62,17 @@ class LockTest < Minitest::Test
   def test_lock_is_released_on_success
     Resque.enqueue(FastJob)
     @worker.process
+
     assert_equal 1, $success, 'job should increment success'
-    assert_equal false, FastJob.locked?, 'lock should have been released'
+    refute_predicate FastJob, :locked?, 'lock should have been released'
   end
 
   def test_lock_is_released_on_failure
     Resque.enqueue(FailingFastJob)
     @worker.process
+
     assert_equal 0, $success, 'job shouldnt increment success'
-    assert_equal false, FastJob.locked?, 'lock should have been released'
+    refute_predicate FastJob, :locked?, 'lock should have been released'
   end
 
   if Process.respond_to?(:fork) && Gem::Version.new(Resque::VERSION) >= Gem::Version.new('1.20.0')
@@ -76,18 +84,22 @@ class LockTest < Minitest::Test
         job.perform
       end
       Process.waitpid(child)
-      assert_equal true, FailingKilledJob.locked?, 'the killed child should have left its lock behind'
+
+      assert_predicate FailingKilledJob, :locked?, 'the killed child should have left its lock behind'
       job.fail(Resque::DirtyExit.new)
-      assert_equal false, FailingKilledJob.locked?, 'lock should have been released'
+
+      refute_predicate FailingKilledJob, :locked?, 'lock should have been released'
     end
   end
 
   def test_can_acquire_lock_with_timeout
     now = Time.now.to_i
+
     assert SlowWithTimeoutJob.acquire_lock!, 'acquire lock'
 
     lock = Resque.redis.get(SlowWithTimeoutJob.redis_lock_key)
-    assert (now + 58) < lock.to_i, 'lock expire time should be in the future'
+
+    assert_operator (now + 58), :<, lock.to_i, 'lock expire time should be in the future'
   end
 
   def test_lock_with_timeout_expires_in_redis
@@ -112,14 +124,14 @@ class LockTest < Minitest::Test
     Resque.redis.set(SlowWithTimeoutJob.redis_lock_key, Time.now.to_i - 10)
 
     assert SlowWithTimeoutJob.acquire_lock!, 'an expired lock should be taken over'
-    assert SlowWithTimeoutJob.locked?
+    assert_predicate SlowWithTimeoutJob, :locked?
     assert_includes 60..61, Resque.redis.ttl(SlowWithTimeoutJob.redis_lock_key)
   end
 
   def test_held_lock_without_ttl_is_not_taken_over
     Resque.redis.set(SlowWithTimeoutJob.redis_lock_key, Time.now.to_i + 100)
 
-    assert_equal false, SlowWithTimeoutJob.acquire_lock!
+    refute SlowWithTimeoutJob.acquire_lock!
     assert_equal(-1, Resque.redis.ttl(SlowWithTimeoutJob.redis_lock_key))
   end
 
@@ -132,14 +144,17 @@ class LockTest < Minitest::Test
 
   def test_lock_recovers_after_lock_timeout
     now = Time.now.to_i
+
     assert SlowWithTimeoutJob.acquire_lock!, 'acquire lock'
-    assert_equal false, SlowWithTimeoutJob.acquire_lock!, 'acquire lock fails'
+    refute SlowWithTimeoutJob.acquire_lock!, 'acquire lock fails'
 
     Resque.redis.set(SlowWithTimeoutJob.redis_lock_key, now - 40) # haxor timeout.
+
     assert SlowWithTimeoutJob.acquire_lock!, 'acquire lock, timeout expired'
 
     lock = Resque.redis.get(SlowWithTimeoutJob.redis_lock_key)
-    assert (now + 58) < lock.to_i
+
+    assert_operator (now + 58), :<, lock.to_i
   end
 
   def test_lock_with_timeout
@@ -157,9 +172,10 @@ class LockTest < Minitest::Test
   def test_lock_expired_before_release
     Resque.enqueue(ExpireBeforeReleaseJob)
     @worker.process
+
     assert_equal 1, $success, 'job should increment success'
-    assert_equal true, $lock_expired, 'should be set by callback method'
-    assert_equal false, FastJob.locked?, 'lock should not release'
+    assert $lock_expired, 'should be set by callback method'
+    refute_predicate FastJob, :locked?, 'lock should not release'
   end
 
   def test_lock_with_specific_redis
@@ -178,6 +194,7 @@ class LockTest < Minitest::Test
     assert lock_redis.get('specific_redis')
 
     thread.join
+
     assert_nil lock_redis.get('specific_redis')
     assert_equal 1, $success, 'job should increment success'
   end
@@ -189,11 +206,11 @@ class LockTest < Minitest::Test
     twelve_hours_ahead = (now + (3600 * 12))
 
     # 1 hour ahead.
-    assert VariableTimeoutJob.acquire_lock!(1) >= one_hour_ahead, 'lock should be 1 hour ahead'
+    assert_operator VariableTimeoutJob.acquire_lock!(1), :>=, one_hour_ahead, 'lock should be 1 hour ahead'
     VariableTimeoutJob.release_lock!
 
     # 12 hours ahead.
-    assert VariableTimeoutJob.acquire_lock!(12) >= twelve_hours_ahead, 'lock should be 12 hours ahead'
+    assert_operator VariableTimeoutJob.acquire_lock!(12), :>=, twelve_hours_ahead, 'lock should be 12 hours ahead'
     VariableTimeoutJob.release_lock!
   end
 
@@ -209,16 +226,17 @@ class LockTest < Minitest::Test
     # lock should now be at least 1 second more then the initial lock.
     latest_lock = Resque.redis.get(RefreshLockJob.redis_lock_key).to_i
     diff = latest_lock - initial_lock
-    assert diff >= 1, 'diff between initial lock and refreshed lock should be at least 1 second'
+
+    assert_operator diff, :>=, 1, 'diff between initial lock and refreshed lock should be at least 1 second'
   end
 
   def test_cannot_enqueue_two_loner_jobs
     assert Resque.enqueue(LonelyJob)
-    assert !Resque.enqueue(LonelyJob)
+    refute Resque.enqueue(LonelyJob)
     assert_equal 1, Resque.size(:test), '1 job should be enqueued'
 
     assert Resque.enqueue(LonelyTimeoutJob)
-    assert !Resque.enqueue(LonelyTimeoutJob)
+    refute Resque.enqueue(LonelyTimeoutJob)
     assert_equal 2, Resque.size(:test), '2 jobs should be enqueued'
   end
 
@@ -226,21 +244,23 @@ class LockTest < Minitest::Test
     assert Resque.enqueue(LonelyJob)
     Resque.dequeue(LonelyJob)
 
-    assert !LonelyJob.enqueued?, 'dequeuing should release the loner lock'
+    refute_predicate LonelyJob, :enqueued?, 'dequeuing should release the loner lock'
     assert Resque.enqueue(LonelyJob), 'the job should be enqueued again'
     assert_equal 1, Resque.size(:test), '1 job should be enqueued'
   end
 
   def test_queue_inspection
     Resque.enqueue(LonelyJob)
-    assert !LonelyJob.locked?, 'job is still in queue'
-    assert LonelyJob.loner_locked?, 'loner key should have been set'
-    assert LonelyJob.enqueued?, 'loner key should have been set'
+
+    refute_predicate LonelyJob, :locked?, 'job is still in queue'
+    assert_predicate LonelyJob, :loner_locked?, 'loner key should have been set'
+    assert_predicate LonelyJob, :enqueued?, 'loner key should have been set'
 
     Resque.enqueue(SlowJob)
-    assert !SlowJob.locked?, 'job is still in queue'
-    assert !SlowJob.loner_locked?, 'no loner lock key should hae been created'
-    assert !SlowJob.enqueued?, 'no loner lock key should hae been created'
+
+    refute_predicate SlowJob, :locked?, 'job is still in queue'
+    refute_predicate SlowJob, :loner_locked?, 'no loner lock key should hae been created'
+    refute_predicate SlowJob, :enqueued?, 'no loner lock key should hae been created'
   end
 
   def test_loner_job_should_not_be_enqued_if_already_running
@@ -249,10 +269,12 @@ class LockTest < Minitest::Test
 
     sleep 0.1 # The LonelyJob should be running (perfom is 0.2 seconds long)
     Resque.enqueue(LonelyJob)
+
     assert_equal 0, Resque.size(:test)
     assert_equal 1, $enqueue_failed, 'One job callback should increment enqueue_failed'
 
     thread.join
+
     assert_equal 1, $success, 'One job should increment success'
   end
 
@@ -262,10 +284,12 @@ class LockTest < Minitest::Test
 
     sleep 0.1 # Job should be running (perfom is 0.2 seconds long)
     Resque.enqueue(LonelyTimeoutJob)
+
     assert_equal 0, Resque.size(:test)
     assert_equal 1, $enqueue_failed, 'One job callback should increment enqueue_failed'
 
     thread.join
+
     assert_equal 1, $success, 'One job should increment success'
   end
 
@@ -276,6 +300,7 @@ class LockTest < Minitest::Test
     sleep 2.1 # Wait for job to finish.
 
     Resque.enqueue(LonelyTimeoutExpiringJob)
+
     assert_equal 1, Resque.size(:test),
                  'Should be able to enqueue a loner job if one previously finished after the timeout'
   end
@@ -289,12 +314,14 @@ class LockTest < Minitest::Test
 
     assert_equal 0, Resque.size(:test), 'Nothing should be in the queue'
     Resque.enqueue(LonelyJob)
+
     assert_equal 1, Resque.size(:test), 'Should have enqueued the job'
   end
 
   def test_exceptions_in_job_after_timeout_should_be_marked_as_failure
     Resque.enqueue(FailingAfterTimeoutJob)
     @worker.process
+
     assert_equal 1, Resque::Failure.count, 'Should have been marked as failure'
   end
 end

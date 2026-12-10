@@ -1,3 +1,6 @@
+plugins:
+  - rubocop-minitest
+
 AllCops:
   TargetRubyVersion: 4.0
   NewCops: enable
@@ -31,3 +34,6 @@ Metrics:
 
 Metrics/ModuleLength:
   Max: 150
+
+Minitest/MultipleAssertions:
+  Max: 6
