@@ -228,22 +228,20 @@ module Resque
       def acquire_lock_algorithm!(lock_key, *)
         now = Time.now.to_i
         lock_until = now + lock_timeout(*)
-        acquired = false
-
         return [true, lock_until] if lock_redis.setnx(lock_key, lock_until)
 
-        # Can't acquire the lock, see if it has expired.
         lock_expiration = lock_redis.get(lock_key)
-        if lock_expiration && lock_expiration.to_i < now
-          # expired, try to acquire.
-          lock_expiration = lock_redis.getset(lock_key, lock_until)
-          acquired = true if lock_expiration.nil? || lock_expiration.to_i < now
-        elsif lock_redis.setnx(lock_key, lock_until)
-          # Try once more...
-          acquired = true
-        end
-
+        acquired = if lock_expiration && lock_expiration.to_i < now
+                     take_over_expired_lock?(lock_key, lock_until, now)
+                   else
+                     lock_redis.setnx(lock_key, lock_until)
+                   end
         [acquired, lock_until]
+      end
+
+      def take_over_expired_lock?(lock_key, lock_until, now)
+        lock_expiration = lock_redis.getset(lock_key, lock_until)
+        lock_expiration.nil? || lock_expiration.to_i < now
       end
 
       # Release the lock.
@@ -284,15 +282,17 @@ module Resque
         begin
           yield
         ensure
-          # Release the lock on success and error. Unless a lock_timeout is
-          # used, then we need to be more careful before releasing the lock.
-          now = Time.now.to_i
-          if (lock_until != true) && (lock_until < now)
-            # Eeek! Lock expired before perform finished. Trigger callback.
-            lock_expired_before_release(*)
-          else
-            release_lock!(*)
-          end
+          release_lock_after_perform(lock_until, *)
+        end
+      end
+
+      # A lock acquired with a timeout may have expired, and been taken by
+      # another worker, before the perform finished: it is then left alone.
+      def release_lock_after_perform(lock_until, *)
+        if lock_until != true && lock_until < Time.now.to_i
+          lock_expired_before_release(*)
+        else
+          release_lock!(*)
         end
       end
 
