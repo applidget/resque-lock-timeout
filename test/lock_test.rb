@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 require "#{File.dirname(__FILE__)}/test_helper"
 
 class LockTest < Minitest::Test
@@ -226,7 +227,8 @@ class LockTest < Minitest::Test
     sleep 2.1 # Wait for job to finish.
 
     Resque.enqueue(LonelyTimeoutExpiringJob)
-    assert_equal 1, Resque.size(:test), 'Should be able to enqueue a loner job if one previously finished after the timeout'
+    assert_equal 1, Resque.size(:test),
+                 'Should be able to enqueue a loner job if one previously finished after the timeout'
   end
 
   def test_loner_job_should_get_enqueued_if_previous_inline_job_finished

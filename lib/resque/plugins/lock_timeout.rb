@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 module Resque
   module Plugins
     # If you want only one instance of your job running at a time,
@@ -140,6 +141,7 @@ module Resque
       def inspect_lock(lock_key_method, *)
         lock_until = lock_redis.get(send(lock_key_method, *))
         return lock_until.to_i > Time.now.to_i if lock_timeout(*).positive?
+
         !lock_until.nil?
       end
 
@@ -168,14 +170,14 @@ module Resque
       # @param [Array] args job arguments
       def before_enqueue_lock(*)
         return unless loner
-          if locked?(*)
-            # Same job is currently running
-            loner_enqueue_failed(*)
-            false
-          else
-            acquire_loner_lock!(*)
-          end
-        
+
+        if locked?(*)
+          # Same job is currently running
+          loner_enqueue_failed(*)
+          false
+        else
+          acquire_loner_lock!(*)
+        end
       end
 
       # Try to acquire a lock for running the job.
@@ -229,6 +231,7 @@ module Resque
         acquired = false
 
         return [true, lock_until] if lock_redis.setnx(lock_key, lock_until)
+
         # Can't acquire the lock, see if it has expired.
         lock_expiration = lock_redis.get(lock_key)
         if lock_expiration && lock_expiration.to_i < now
@@ -296,8 +299,8 @@ module Resque
       def on_failure_lock(exception, *)
         # In case of a DirtyExit, the ensure block of the around hook is not called
         return unless exception.is_a?(Resque::DirtyExit)
-          release_lock!(*)
-        
+
+        release_lock!(*)
       end
     end
   end

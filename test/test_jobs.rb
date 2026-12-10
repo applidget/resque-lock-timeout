@@ -1,7 +1,9 @@
 # frozen_string_literal: true
+
 # Slow successful job, does not use timeout algorithm.
 class SlowJob
   extend Resque::Plugins::LockTimeout
+
   @queue = :test
 
   def self.perform
@@ -17,6 +19,7 @@ end
 # Fast successful job, does not use timeout algorithm.
 class FastJob
   extend Resque::Plugins::LockTimeout
+
   @queue = :test
 
   def self.perform
@@ -31,6 +34,7 @@ end
 # Job that fails quickly, does not use timeout algorithm.
 class FailingFastJob
   extend Resque::Plugins::LockTimeout
+
   @queue = :test
 
   def self.perform
@@ -41,6 +45,7 @@ end
 # Job that fails with a SIGKILL
 class FailingKilledJob
   extend Resque::Plugins::LockTimeout
+
   @queue = :test
 
   def self.perform
@@ -51,6 +56,7 @@ end
 # Job that enables the timeout algorithm.
 class SlowWithTimeoutJob
   extend Resque::Plugins::LockTimeout
+
   @queue = :test
   @lock_timeout = 60
 
@@ -63,6 +69,7 @@ end
 # Job that releases its lock AFTER its expired.
 class ExpireBeforeReleaseJob
   extend Resque::Plugins::LockTimeout
+
   @queue = :test
   @lock_timeout = 1
 
@@ -79,6 +86,7 @@ end
 # Job that uses a spesific redis connection just for storing locks.
 class SpecificRedisJob
   extend Resque::Plugins::LockTimeout
+
   @queue = :test
 
   def self.lock_redis
@@ -102,6 +110,7 @@ end
 # Job that uses a different lock timeout value depending on job args.
 class VariableTimeoutJob
   extend Resque::Plugins::LockTimeout
+
   @queue = :test
 
   def self.identifier(*_args)
@@ -120,6 +129,7 @@ end
 # Job to simulate a long running job that refreshes its hold on the lock.
 class RefreshLockJob
   extend Resque::Plugins::LockTimeout
+
   @queue = :test
   @lock_timeout = 60
 end
@@ -127,6 +137,7 @@ end
 # Job that prevents the job being enqueued if already enqueued/running.
 class LonelyJob
   extend Resque::Plugins::LockTimeout
+
   @queue = :test
   @loner = true
 
@@ -143,6 +154,7 @@ end
 # Exclusive job (only one queued/running) with a timeout.
 class LonelyTimeoutJob
   extend Resque::Plugins::LockTimeout
+
   @queue = :test
   @loner = true
   @lock_timeout = 60
@@ -160,6 +172,7 @@ end
 # This job won't complete before it's timeout
 class LonelyTimeoutExpiringJob
   extend Resque::Plugins::LockTimeout
+
   @queue = :test
   @loner = true
   @lock_timeout = 1
@@ -172,6 +185,7 @@ end
 # Job that raises an error after its timeout.
 class FailingAfterTimeoutJob
   extend Resque::Plugins::LockTimeout
+
   @queue = :test
   @lock_timeout = 1
 
