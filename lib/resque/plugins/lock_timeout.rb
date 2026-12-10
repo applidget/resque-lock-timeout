@@ -112,7 +112,7 @@ module Resque
       # A value of 0 or below will lock without a timeout.
       #
       # @param [Array] args job arguments
-      # @return [Fixnum]
+      # @return [Integer]
       def lock_timeout(*_args)
         @lock_timeout ||= 0
       end
@@ -194,13 +194,13 @@ module Resque
       end
 
       # Try to acquire a lock for running the job.
-      # @return [Boolean, Fixnum]
+      # @return [Boolean, Integer]
       def acquire_lock!(*)
         acquire_lock_impl!(:redis_lock_key, :lock_failed, *)
       end
 
       # Try to acquire a lock to enqueue a loner job.
-      # @return [Boolean, Fixnum]
+      # @return [Boolean, Integer]
       def acquire_loner_lock!(*)
         acquire_lock_impl!(:redis_loner_lock_key, :loner_enqueue_failed, *)
       end
@@ -215,7 +215,7 @@ module Resque
       # @param [Symbol] lock_key_method the method returning redis key to lock
       # @param [Symbol] failed_hook the method called if lock failed
       # @param [Array] args job arguments
-      # @return [Boolean, Fixnum]
+      # @return [Boolean, Integer]
       def acquire_lock_impl!(lock_key_method, failed_hook, *)
         acquired = false
         lock_key = send(lock_key_method, *)
