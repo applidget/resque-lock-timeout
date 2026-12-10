@@ -66,6 +66,14 @@ class SlowWithTimeoutJob
   end
 end
 
+# Job whose timeout is an ActiveSupport::Duration, as Rails apps write it.
+class DurationTimeoutJob
+  extend Resque::Plugins::LockTimeout
+
+  @queue = :test
+  @lock_timeout = 1.minute
+end
+
 # Job that releases its lock AFTER its expired.
 class ExpireBeforeReleaseJob
   extend Resque::Plugins::LockTimeout

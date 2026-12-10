@@ -6,6 +6,7 @@ gemspec
 gem 'resque', ENV['RESQUE_VERSION'] if ENV['RESQUE_VERSION']
 
 group :development, :test do
+  gem 'activesupport', '>= 7.0'
   gem 'minitest', '~> 5.2'
   gem 'rake', '~> 13.0'
   gem 'rubocop', '~> 1.0'

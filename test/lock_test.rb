@@ -108,6 +108,14 @@ class LockTest < Minitest::Test
     assert_includes 60..61, Resque.redis.ttl(SlowWithTimeoutJob.redis_lock_key)
   end
 
+  def test_can_acquire_lock_with_a_duration_timeout
+    now = Time.now.to_i
+
+    assert DurationTimeoutJob.acquire_lock!, 'acquire lock'
+    assert_operator (now + 58), :<, Resque.redis.get(DurationTimeoutJob.redis_lock_key).to_i
+    assert_includes 60..61, Resque.redis.ttl(DurationTimeoutJob.redis_lock_key)
+  end
+
   def test_loner_lock_with_timeout_expires_in_redis
     Resque.enqueue(LonelyTimeoutJob)
 

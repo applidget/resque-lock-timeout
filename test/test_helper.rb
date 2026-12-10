@@ -7,6 +7,9 @@ $TESTING = true
 require 'minitest/pride'
 require 'minitest/autorun'
 
+require 'active_support'
+require 'active_support/core_ext/integer/time'
+
 require 'resque-lock-timeout'
 require "#{dir}/test_jobs"
 

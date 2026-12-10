@@ -241,7 +241,8 @@ module Resque
       def acquire_lock_algorithm!(lock_key, *)
         now = Time.now.to_i
         lock_until = now + lock_timeout(*)
-        acquired = lock_redis.eval(ACQUIRE_LOCK_SCRIPT, keys: [lock_key], argv: [lock_until, now, lock_ttl(*)]) == 1
+        argv = [lock_until.to_s, now, lock_ttl(*)]
+        acquired = lock_redis.eval(ACQUIRE_LOCK_SCRIPT, keys: [lock_key], argv:) == 1
         [acquired, lock_until]
       end
 
