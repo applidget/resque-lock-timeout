@@ -1,10 +1,10 @@
 Resque Lock Timeout
 ===================
 
-![example workflow](https://github.com/marekls/resque-lock-timeout/actions/workflows/testing.yml/badge.svg?branch=master)
+![example workflow](https://github.com/applidget/resque-lock-timeout/actions/workflows/testing.yml/badge.svg?branch=master)
 [![Gem Version](https://badge.fury.io/rb/resque-lock-timeout.png)](http://badge.fury.io/rb/resque-lock-timeout)
 
-A [Resque][rq] plugin. Requires Resque ~> v2.0
+A [Resque][rq] plugin. Requires Ruby >= 4.0 and Resque >= v2.6, < v4.
 
 resque-lock-timeout adds locking, with optional timeout/deadlock handling to
 resque jobs.
